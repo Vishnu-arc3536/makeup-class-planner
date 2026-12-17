@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Makeup class planner</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6fa;color:#182039;font:16px/1.5 system-ui}
+main{max-width:1050px;margin:auto;padding:6vh 4vw}h1{font-size:clamp(30px,5vw,52px);letter-spacing:-.045em;line-height:1.12;margin:16px 0 8px}
+p{color:#48536a;margin:0 0 22px}b,small{color:#00685c;font-weight:700;letter-spacing:.08em}
+section{background:white;border:1px solid #dfe3ed;border-radius:16px;padding:20px;margin:18px 0;overflow:auto}
+form,nav{display:flex;align-items:end;flex-wrap:wrap;gap:12px}label{font-size:14px;font-weight:600;flex:1 1 120px}
+input,select,button{display:block;font:inherit;border-radius:9px;padding:10px;border:1px solid #bcc5d6;background:white;width:100%;margin-top:5px;min-height:44px}
+button{cursor:pointer;width:auto;color:#00685c;font-weight:600;font-size:14px}form button{background:#00685c;color:white;border:0;padding-inline:20px}
+button:hover{filter:brightness(.91)}table{border-collapse:collapse;width:100%;text-align:left}td,th{padding:10px;border-bottom:1px solid #eceef3;overflow-wrap:anywhere;min-width:95px}
+th{font-size:13px;color:#555f76}#stats{font-size:20px;font-weight:700;margin:16px 0;color:#00685c}
+#note{color:#9a381b;margin:6px 0}footer{font-size:13px;color:#586379}
+</style>
+<main>
+<small>CAMPUS / TIMETABLE</small>
+<h1>Makeup class planner</h1>
+<p>Match missed lessons to open periods without double-booking a teacher or class.</p>
+<section>
+<form id="entry"><label>Lesson<input required maxlength="60" type="text" ></label><label>Teacher<input required maxlength="60" type="text" ></label><label>Class<input required maxlength="60" type="text" ></label><label>Date<input required maxlength="60" type="date" ></label><label>Period<input required maxlength="60" type="number" min="1" max="12" step="1"></label><button>Book period</button></form>
+<div id="note" role="alert"></div>
+</section>
+<nav><button id="sample">Load example</button><button id="undo">Undo last change</button></nav>
+<section>
+<div id="stats" aria-live="polite"></div>
+<table><thead><tr><th>Lesson</th><th>Teacher</th><th>Class</th><th>Date</th><th>Period</th><th>Action</th></tr></thead><tbody id="rows"></tbody></table>
+</section>
+<footer>Saved in this browser only. Use fictional data on shared computers. Periods 1–12. Only bookings entered here are checked.</footer>
+</main>
+<script src="logic.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const form = $('entry');
+const today = new Date(Date.now() - new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+const day = form.querySelector('[type=date]');
+day.value = today;
+const key = 'makeup-class-planner-v1';
+let data = [], previous = null;
+try {
+  data = JSON.parse(localStorage.getItem(key) || '[]');
+} catch {
+  $('note').textContent = 'Storage unavailable. Try another browser.';
+}
+
+function save(next) {
+  try {
+    localStorage.setItem(key, JSON.stringify(next));
+  } catch {
+    $('note').textContent = 'Could not save. Enable browser storage.';
+    return false;
+  }
+  previous = data;
+  data = next;
+  $('note').textContent = '';
+  render();
+  return true;
+}
+
+$('undo').onclick = () => {
+  if (previous && save(previous)) {
+    previous = null;
+    $('undo').disabled = true;
+  }
+};
+const examples = [['Data structures','Teacher A','CS-1',today,2],['Networks','Teacher B','CS-1',today,3]];
+$('sample').onclick = () => {
+  if (data.length) {
+    $('note').textContent = 'Examples load only when the list is empty.';
+    return;
+  }
+  if ($('month')) $('month').value = today.slice(0,7);
+  save(examples);
+};
+
+form.onsubmit = event => {
+  event.preventDefault();
+  const row = [...form.querySelectorAll('input,select')].map(el => el.value.trim());
+  if (row.includes('')) {
+    $('note').textContent = 'Fill in every field.';
+    return;
+  }
+  row[4] = Number(row[4]);
+  if (conflict(data, row)) {
+    const free = alternatives(data, row);
+    $('note').textContent = 'Teacher or class already booked. Free periods on this date: ' + (free.join(', ') || 'none');
+    return;
+  }
+  if (save([...data, row])) {
+    form.reset();
+    day.value = today;
+    form.elements[0].focus();
+  }
+};
+
+function render() {
+  $('undo').disabled = !previous;
+  $('rows').replaceChildren();
+  $('stats').textContent = data.length + ' scheduled · ' + new Set(data.map(r => r[3])).size + ' teaching days';
+  const visible = [...data].sort((a,b) => a[3].localeCompare(b[3]) || a[4] - b[4]);
+  for (const row of visible) {
+    const tr = $('rows').insertRow();
+    for (const value of row) tr.insertCell().textContent = value;
+    const remove = document.createElement('button');
+    remove.textContent = 'Remove';
+    remove.onclick = () => save(data.filter(r => r !== row));
+    tr.insertCell().append(remove);
+  }
+}
+render();
+</script>
+</html>

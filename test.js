@@ -1,0 +1,13 @@
+const assert = require('node:assert/strict');
+const {conflict, alternatives} = require('./logic.js');
+const day = '2026-10-01';
+const rows = [['OS','Teacher A','CS',day,2]];
+const lesson = ['C','teacher  a','IT',day,2];
+assert.equal(conflict(rows,lesson), true);
+assert.equal(conflict(rows,['C','B','cs',day,2]), true);
+assert.equal(conflict(rows,['C','B','IT',day,2]), false);
+assert.equal(conflict(rows,['C','A','CS','2026-10-02',2]), false);
+assert.equal(alternatives(rows,lesson).length, 11);
+assert.equal(alternatives(rows,lesson).includes(2), false);
+assert.deepEqual(alternatives([],lesson), Array.from({length:12},(_,i)=>i+1));
+console.log('All seven checks passed.');
